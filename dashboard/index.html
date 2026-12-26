@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scenario workbench</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><span class="eyebrow">Local development environment</span><h1 id="project-title">Scenario workbench</h1></div>
+      <span id="connection-state" class="status">Connecting</span>
+    </header>
+    <section class="workspace">
+      <article class="panel">
+        <div class="section-title"><h2>Scenario input</h2><button class="secondary" id="reset">Reset example</button></div>
+        <label for="scenario-editor">JSON configuration</label>
+        <textarea id="scenario-editor" spellcheck="false" aria-label="Scenario JSON"></textarea>
+        <div class="actions"><button id="run">Run scenario</button><span id="run-status" role="status"></span></div>
+      </article>
+      <article class="panel">
+        <div class="section-title"><h2>Execution report</h2><button id="download" class="secondary" disabled>Download JSON</button></div>
+        <div id="metrics" class="metrics" aria-live="polite"></div>
+        <details open><summary>Structured output</summary><pre id="report">Run a scenario to view the report.</pre></details>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

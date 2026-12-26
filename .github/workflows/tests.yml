@@ -11,3 +11,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python test_app.py
+      - run: python test_workflow.py
+      - run: python test_dashboard.py

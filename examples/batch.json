@@ -1,0 +1,22 @@
+[
+  {
+    "id": "baseline",
+    "scenario": {
+      "angles": [
+        0,
+        0.5,
+        1
+      ]
+    }
+  },
+  {
+    "id": "repeat",
+    "scenario": {
+      "angles": [
+        0,
+        0.5,
+        1
+      ]
+    }
+  }
+]

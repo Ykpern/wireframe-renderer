@@ -8,20 +8,27 @@ A wireframe model demonstrates how 3D positions become 2D coordinates. This repo
 
 The projection renderer rotates geometry and maps vertices to a visual frame, with cube edges highlighted. The independent camera model rotates eight vertices, shifts depth, clips points behind a near threshold and calculates bounds from perspective-divided x/y coordinates.
 
+### Perspective-depth projection
+
+The independent camera transform rotates the cube vertices, excludes points behind its near-depth limit and computes visible projected bounds.
+
 ```mermaid
 flowchart TD
-    A["Cube rotation angles"]
-    B["Project and render cube edges"]
-    C["Compute perspective bounds"]
-    D["Frame and visibility inventory"]
-    A --> B
-    A --> C
-    B --> D
-    C --> D
-    D --> E["CLI or local HTTP response"]
+    A["Eight cube vertices and angle"] --> P["Select next vertex"]
+    P --> B["Rotate x and z coordinates"]
+    B --> C["Translate camera depth"]
+    C --> D{"Depth above near plane?"}
+    D -->|No| E["Exclude clipped vertex"]
+    D -->|Yes| F["Perspective divide x and y by depth"]
+    F --> G["Keep projected point"]
+    E --> H{"Vertices remain?"}
+    G --> H
+    H -->|Yes| P
+    H -->|No| I["Calculate visible count"]
+    H -->|No| J["Calculate 2D projected bounds"]
+    I --> K["Per-angle frame diagnostics"]
+    J --> K
 ```
-
-The two branches use the same input. `camera_projection.py` contributes its own findings to the report assembled by `render_report.py`, so the results can be inspected side by side.
 
 ## Getting started
 

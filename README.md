@@ -1,12 +1,14 @@
 # 3D Wireframe Renderer
 
-[![Tests](https://github.com/Ykpern/wireframe-renderer/actions/workflows/tests.yml/badge.svg)](https://github.com/Ykpern/wireframe-renderer/actions/workflows/tests.yml)
-
 A wireframe model demonstrates how 3D positions become 2D coordinates. This repository renders cube geometry and separately measures the emitted perspective projection.
 
-## How it works
+[![Tests](https://github.com/Ykpern/wireframe-renderer/actions/workflows/tests.yml/badge.svg)](https://github.com/Ykpern/wireframe-renderer/actions/workflows/tests.yml)
+
+## Transform before perspective division
 
 The projection renderer rotates geometry and maps vertices to a visual frame, with cube edges highlighted. The independent camera model rotates eight vertices, shifts depth, clips points behind a near threshold and calculates bounds from perspective-divided x/y coordinates.
+
+Rotate vertices in model space, shift depth into the camera view and check the near threshold before projection. Projection bounds can be tested numerically without pixel-comparison screenshots.
 
 ### Perspective-depth projection
 
@@ -30,38 +32,21 @@ flowchart TD
     J --> K
 ```
 
-## Getting started
+### Source paths
 
-**Requirements:** Python 3.12 (CI version). The repository has no third-party package installation step.
+| Module | Responsibility | Code entry points |
+| --- | --- | --- |
+| [`projection_renderer.py`](projection_renderer.py) | Project and render cube edges | `project`, `render` |
+| [`render_report.py`](render_report.py) | Frame and visibility inventory (scenario orchestration) | `base_run`, `run` |
+| [`camera_projection.py`](camera_projection.py) | Compute perspective bounds | `camera`, `analyze` |
 
-```sh
-git clone https://github.com/Ykpern/wireframe-renderer.git
-cd wireframe-renderer
-```
+## Rotate the cube through three angles
 
-Run the complete example without starting a server:
-
-```sh
-python report_cli.py --input examples/scenario.json --output report.json
-```
-
-For the interactive workbench, start the local service:
-
-```sh
-python server.py --port 8000
-```
-
-Visit <http://127.0.0.1:8000>. The page loads a sample scenario, lets you edit its JSON, sends it to the local workflow and displays the returned report. Use the export feature to save a JSON result.
-
-## Input and sample results
+The supplied angles are zero, 0.5 and one radian. All geometry edges are represented; the camera analysis records visible vertices and projected bounds per frame, including eight visible vertices at angle zero.
 
 `angles` lists rotation values in radians.
 
-| Field | Shape in the fixture |
-| --- | --- |
-| `angles` | array (3 items; integer/number) |
-
-The shipped input in `examples/scenario.json` is reproduced below.
+Input from [`examples/scenario.json`](examples/scenario.json):
 
 ```json
 {
@@ -73,77 +58,40 @@ The shipped input in `examples/scenario.json` is reproduced below.
 }
 ```
 
-### What to look for in the report
-
-The values below come from an actual local run of the shipped fixture. Arrays and long objects are summarized where necessary; the full command output contains every field. Timings, random IDs or platform-dependent measurements can vary.
-
-| Result field | Meaning | Sample result |
+| Measurement | Result | Report field |
 | --- | --- | --- |
-| `all_edges` | Whether expected core edges are present | `true` |
-| `engineering_analysis.frames` | Visible vertex counts and projected bounds | 3 items (see full report) |
+| Whether expected core edges are present | `true` | `all_edges` |
+| Visible vertex counts and projected bounds | 3 items (see full report) | `engineering_analysis.frames` |
 
-The `engineering_analysis` section comes from `camera_projection.py`. It uses the assumptions described in the implementation notes above.
+## Reproduce the simulation
 
-### Experiment
+**Runtime:** Python 3.12; no external Python packages required.
+
+```sh
+git clone https://github.com/Ykpern/wireframe-renderer.git
+cd wireframe-renderer
+python report_cli.py --input examples/scenario.json --output report.json
+```
+
+The report prints to stdout; `--output` also saves JSON.
+
+## Explore a different input
 
 Change angles to compare front-facing and rotated perspective bounds.
 
-## Repository map
+## Model assumptions and limits
 
-| File or directory | Responsibility |
-| --- | --- |
-| [`projection_renderer.py`](projection_renderer.py) | Project and render cube edges. |
-| [`render_report.py`](render_report.py) | Parse the current scenario and assemble the primary and independent reports. |
-| [`camera_projection.py`](camera_projection.py) | Compute perspective bounds. |
-| [`examples/scenario.json`](examples/scenario.json) | Reproducible input used by the report and tests. |
-| `report_cli.py` | Offline JSON entry point, validation and optional atomic report output. |
-| `server.py` | Loopback HTTP API and static workbench assets. |
-| `client.py` | Local HTTP client with JSON responses and structured errors. |
-| `batch_runner.py` / `examples/batch.json` | Bounded concurrent execution and its runnable input. |
-| `dashboard/` | HTML, CSS and JavaScript for the scenario editor and report view. |
-| `test_*` | Standalone core tests plus scenario, analysis and integration verification. |
-| `.github/workflows/tests.yml` | CI commands for the repository. |
+No polygon shading, rasterizer, depth buffer or general 3D model import is implemented.
 
-## Local API and batch execution
+## Algorithm verification
 
-The service listens on loopback; it is for development rather than public deployment. While the server is running, the Python client can execute the same scenario through HTTP:
-
-```sh
-python client.py --port 8000 --input examples/scenario.json --output report.json
-```
-
-| Method | Endpoint | Behavior |
-| --- | --- | --- |
-| `GET` | `/api/info` | Project title and request-size metadata. |
-| `GET` | `/api/scenario` | Complete sample scenario. |
-| `POST` | `/api/run` | Accept one JSON scenario and return its report. |
-| `POST` | `/api/batch` | Accept `{ "items": [...], "workers": 2 }` and return ordered per-scenario results. |
-
-Example of an equivalent request in PowerShell (with the server running):
-
-```powershell
-curl.exe -s -H "Content-Type: application/json" --data-binary "@examples/scenario.json" http://127.0.0.1:8000/api/run
-```
-
-Run several scenarios locally without HTTP:
-
-```sh
-python batch_runner.py examples/batch.json --workers 2
-```
-
-Each batch entry includes a unique ID and a scenario object. The batch runner accepts up to sixteen scenarios and four workers, preserves input order, isolates invalid entries and includes a SHA-256 fingerprint of each successful input. No report is written unless an output path is explicitly requested.
-
-## Tests
-
-The scenario and `camera_projection.py` tests check sample-specific behavior, the merged report and preservation of the input. Server and client tests make real loopback HTTP requests; the batch tests cover bounded execution, order and failure isolation.
-
-A regression check from [`test_camera_projection.py`](test_camera_projection.py) pins the following sample expectations (excerpt):
+[`test_camera_projection.py`](test_camera_projection.py) checks the sample invariants, including:
 
 ```python
 self.assertTrue(all((x['visible_vertices'] == 8 for x in report['frames'])))
 ```
 
-Run the same standalone test scripts configured in GitHub Actions:
+Commands in [GitHub Actions](.github/workflows/tests.yml):
 
 ```sh
 python test_projection_renderer.py
@@ -154,6 +102,34 @@ python test_client.py
 python test_batch_runner.py
 ```
 
-## Scope and trade-offs
+<details>
+<summary>Interactive replay — optional local interfaces</summary>
 
-No polygon shading, rasterizer, depth buffer or general 3D model import is implemented.
+[`server.py`](server.py) and [`dashboard/`](dashboard/) provide the local editor:
+
+```sh
+python server.py --port 8000
+```
+
+Open <http://127.0.0.1:8000>; edit, run and export JSON.
+
+In another terminal, run the [client](client.py) or [batch runner](batch_runner.py):
+
+```sh
+python client.py --port 8000 --input examples/scenario.json --output report.json
+python batch_runner.py examples/batch.json --workers 2
+```
+
+- Read: `GET /api/info`, `GET /api/scenario`
+- Execute: `POST /api/run`, `POST /api/batch` (body: `{"items": [...], "workers": 2}`)
+- Batch: ID + scenario per entry; 16 items, 4 workers maximum. Ordered results, isolated failures, successful-input SHA-256 fingerprints.
+
+Raw HTTP request in PowerShell:
+
+```powershell
+curl.exe -s -H "Content-Type: application/json" --data-binary "@examples/scenario.json" http://127.0.0.1:8000/api/run
+```
+
+These interfaces bind to loopback for local experimentation.
+
+</details>

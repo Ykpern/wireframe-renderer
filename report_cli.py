@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import sys
 import tempfile
 from pathlib import Path
 from render_report import run
@@ -56,4 +57,6 @@ def main(argv=None):
 
 
 if __name__=="__main__":
+    # Redirected JSON is UTF-8 on Windows as well as POSIX.
+    sys.stdout.reconfigure(encoding="utf-8")
     raise SystemExit(main())

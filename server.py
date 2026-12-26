@@ -49,25 +49,45 @@ def make_handler():
 
         def do_POST(self):
             path = urlsplit(self.path).path
-            if path not in {"/api/run", "/api/batch"}:
-                self.send_json(404, {"error": "Route not found"})
-                return
-            if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
-                self.send_json(415, {"error": "Content-Type must be application/json"})
+            lengths = self.headers.get_all("Content-Length", [])
+            if self.headers.get("Transfer-Encoding") is not None or len(lengths) > 1:
+                self.send_json(400, {"error": "Unsupported request framing"})
                 return
             try:
-                length = int(self.headers.get("Content-Length", "0"))
+                length = int(lengths[0]) if lengths else 0
+                if length < 0:
+                    raise ValueError("Negative length")
             except ValueError:
                 self.send_json(400, {"error": "Invalid Content-Length"})
                 return
             if length > MAX_REQUEST_BYTES:
                 self.send_json(413, {"error": "Request exceeds size limit"})
                 return
-            if length <= 0:
+            # Consume a bounded body before returning route/media errors. Closing
+            # a socket with unread request bytes can reset the response on Windows.
+            self.connection.settimeout(5)
+            try:
+                body = self.rfile.read(length)
+            except TimeoutError:
+                self.send_json(408, {"error": "Request body timed out"})
+                return
+            except OSError:
+                self.close_connection = True
+                return
+            if len(body) != length:
+                self.send_json(400, {"error": "Incomplete request body"})
+                return
+            if path not in {"/api/run", "/api/batch"}:
+                self.send_json(404, {"error": "Route not found"})
+                return
+            if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+                self.send_json(415, {"error": "Content-Type must be application/json"})
+                return
+            if not body:
                 self.send_json(400, {"error": "Scenario body required"})
                 return
             try:
-                data = json.loads(self.rfile.read(length))
+                data = json.loads(body)
                 if not isinstance(data, dict):
                     raise ValueError("Scenario must be a JSON object")
                 if path == "/api/batch":

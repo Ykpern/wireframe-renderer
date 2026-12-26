@@ -30,7 +30,7 @@ class WorkflowTest(unittest.TestCase):
             target = Path(directory) / "report.json"
             process = subprocess.run(
                 [sys.executable, str(ROOT / "report_cli.py"), "--output", str(target)],
-                cwd=ROOT, capture_output=True, text=True, timeout=15,
+                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=15,
             )
             self.assertEqual(process.returncode, 0, process.stderr)
             self.assertEqual(json.loads(process.stdout), json.loads(target.read_text(encoding="utf-8")))

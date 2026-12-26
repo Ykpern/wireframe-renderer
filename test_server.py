@@ -62,5 +62,26 @@ class DashboardIntegrationTest(unittest.TestCase):
         self.assertEqual(captured.exception.code, 415)
 
 
+    def test_bounded_post_rejections_and_media_case(self):
+        missing = Request(self.base + "/missing", data=b"payload", headers={"Content-Type": "text/plain"})
+        with self.assertRaises(HTTPError) as captured:
+            urlopen(missing, timeout=3)
+        self.assertEqual(captured.exception.code, 404)
+        self.assertEqual(json.load(captured.exception)["error"], "Route not found")
+        _, sample = self.request_json("/api/scenario")
+        request = Request(self.base + "/api/run", data=json.dumps(sample).encode("utf-8"), headers={"Content-Type": "Application/JSON"})
+        with urlopen(request, timeout=20) as response:
+            self.assertEqual(response.status, 200)
+
+    def test_short_request_body(self):
+        import socket
+        with socket.create_connection(("127.0.0.1", self.server.server_port), timeout=3) as conn:
+            conn.sendall(b"POST /api/run HTTP/1.0\r\nContent-Type: application/json\r\nContent-Length: 20\r\n\r\n{}")
+            conn.shutdown(socket.SHUT_WR)
+            with conn.makefile("rb") as response:
+                self.assertIn(b"400", response.readline())
+                self.assertIn(b"Incomplete request body", response.read())
+
+
 if __name__ == "__main__":
     unittest.main()
